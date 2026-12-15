@@ -127,7 +127,13 @@ async function refreshPaidBookings(env) {
           b.end > b.start
       )
       .map((b) => ({ ref: b.ref, start: b.start, end: b.end }));
-    await env.CALENDAR_KV.put("direct-bookings", JSON.stringify(list));
+    // Chỉ ghi KV khi danh sách thật sự đổi: cron chạy mỗi phút, ghi mù sẽ vượt
+    // hạn mức ghi KV miễn phí (1.000 lượt/ngày) giữa chừng mỗi ngày, làm hỏng
+    // luôn cổng đăng nhập /admin (cũng dùng chung KV này) cho đến khi reset.
+    const text = JSON.stringify(list);
+    if ((await env.CALENDAR_KV.get("direct-bookings")) !== text) {
+      await env.CALENDAR_KV.put("direct-bookings", text);
+    }
   } catch (err) {
     console.error("[paid] lỗi:", err.message);
   }
@@ -155,8 +161,12 @@ async function sync(env) {
   }
 
   const sorted = [...all].sort();
-  await env.CALENDAR_KV.put("unavailable-dates", JSON.stringify(sorted));
-  await env.CALENDAR_KV.put("unavailable-dates-updated-at", new Date().toISOString());
+  // Chỉ ghi KV khi danh sách thật sự đổi (xem ghi chú trong refreshPaidBookings).
+  const text = JSON.stringify(sorted);
+  if ((await env.CALENDAR_KV.get("unavailable-dates")) !== text) {
+    await env.CALENDAR_KV.put("unavailable-dates", text);
+    await env.CALENDAR_KV.put("unavailable-dates-updated-at", new Date().toISOString());
+  }
   return sorted;
 }
 
