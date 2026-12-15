@@ -664,11 +664,24 @@ async function handleGateway(req, env, url, origin) {
 // xử lý tiếp các endpoint lịch đặt phòng.
 export async function handleCms(req, env, url, origin) {
   const path = url.pathname;
+  if (
+    path !== "/cms/auth" &&
+    path !== "/cms/auth/send" &&
+    path !== "/cms/auth/verify" &&
+    path !== "/gh/api/graphql" &&
+    !path.startsWith("/gh/api/v3/")
+  ) {
+    return null;
+  }
 
-  if (path === "/cms/auth" && req.method === "GET") return loginPage();
-  if (path === "/cms/auth/send" && req.method === "POST") return handleSend(req, env);
-  if (path === "/cms/auth/verify" && req.method === "POST") return handleVerify(req, env);
-  if (path === "/gh/api/graphql" || path.startsWith("/gh/api/v3/")) return handleGateway(req, env, url, origin);
-
-  return null;
+  try {
+    if (path === "/cms/auth" && req.method === "GET") return loginPage();
+    if (path === "/cms/auth/send" && req.method === "POST") return handleSend(req, env);
+    if (path === "/cms/auth/verify" && req.method === "POST") return handleVerify(req, env);
+    if (path === "/gh/api/graphql" || path.startsWith("/gh/api/v3/")) return handleGateway(req, env, url, origin);
+    return null;
+  } catch (err) {
+    console.error("[cms] Lỗi không bắt được:", err && err.stack);
+    return json({ message: "Lỗi hệ thống: " + (err && err.message) }, 500);
+  }
 }
